@@ -1,0 +1,17 @@
+DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B2.bin index 1 2 0 80 stride 784 1  # x[1:2, 0:80]
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer0_weight.bin index 0 80 128 256 1 2 1  # L0 K 0:80 N 128:256
+DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B2.bin index 1 2 80 784 3  # x[1:2, 80:784]
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer0_weight.bin index 80 784 128 256 3 4 1  # L0 K 80:784 N 128:256
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer0_bias.bin index 0 1 128 256 5
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer15_bias.bin index 0 1 128 256 6
+Vector BIAS_ADD 128 2 5 7 1 1
+Vector ADD 128 7 4 8 1 1
+Vector RELU 128 8 0 9 1 0
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer1_weight.bin index 128 256 0 128 9 10 1  # L1 K 128:256 (partial)
+DMA NoC send 4 10 2 1
+DMA NoC recv 5 11 1 128
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer15_weight.bin index 0 128 128 256 11 12 1  # L15 cols 128:256
+Vector BIAS_ADD 128 12 6 13 1 1
+Vector RELU 128 13 0 14 1 0
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer16_weight.bin index 128 256 0 10 14 15 1  # L16 K 128:256
+DMA NoC send 6 15 2 1
