@@ -1,7 +1,7 @@
-DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B2.bin index 1 2 0 80 stride 784 1  # x[1:2, 0:80]
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_weight.bin index 0 80 64 128 1 2 1  # L0 K 0:80 N 64:128
-DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B2.bin index 1 2 80 784 3  # x[1:2, 80:784]
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_weight.bin index 80 784 64 128 3 4 1  # L0 K 80:784 N 64:128
+DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B2.bin index 1 2 0 112 stride 784 1  # x[1:2, 0:112]
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_weight.bin index 0 112 64 128 1 2 1  # L0 K 0:112 N 64:128
+DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B2.bin index 1 2 112 784 3  # x[1:2, 112:784]
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_weight.bin index 112 784 64 128 3 4 1  # L0 K 112:784 N 64:128
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_bias.bin index 0 1 0 1 5  # any M finite values
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_bias.bin index 0 1 0 10 6  # any 10 finite values
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_bias.bin index 0 1 64 128 7
@@ -29,7 +29,7 @@ TMU view in 12 0 out 28 size 10 1  # zeros[10, 1]
 Vector BIAS_ADD 64 2 7 29 1 1
 Vector ADD 64 29 4 30 1 1
 Vector RELU 64 30 0 31 1 0
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer1_bias.bin index 0 1 32 64 32
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer1_bias.bin index 0 1 0 64 32
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer2_bias.bin index 0 1 0 32 33
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer3_bias.bin index 0 1 0 16 34
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer4_bias.bin index 0 1 0 10 35
@@ -37,21 +37,20 @@ DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer4_
 TMU concat in 36 1 35 1 out 37 size 0 2  # A4 = [W4;b4]
 Vector SUB 170 37 37 38 0 0  # zeros (W finite)
 Vector SUB 170 38 37 39 1 1  # -A4
-DMA NoC send 6 31 2
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer1_weight.bin index 64 128 32 64 31 40 0  # L1 K 64:128 N 32:64
-DMA NoC recv 5 41 1 64
-Vector BIAS_ADD 32 40 32 42 1 1
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer1_weight.bin index 0 64 32 64 41 43 1  # L1 K 0:64 N 32:64
-Vector ADD 32 42 43 44 1 1
-Vector RELU 32 44 0 45 1 0
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer2_weight.bin index 32 64 0 32 45 46 1  # L2 K 32:64 (partial)
-DMA NoC send 8 46 2
-Vector BIAS_ADD 32 46 33 47 0 1
-DMA NoC recv 7 48 1 32
-Vector ADD 32 47 48 49 1 1
-Vector RELU 32 49 0 50 1 0
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer3_weight.bin index 0 32 0 16 50 51 1  # L3
-Vector BIAS_ADD 16 51 34 52 1 1
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer1_weight.bin index 64 128 0 64 31 40 1  # L1 K 64:128 (partial)
+DMA NoC send 4 40 2
+TMU view in 32 1 out 41 size 1 64  # bias broadcast
+Vector ADD 64 41 40 42 1 0
+DMA NoC recv 3 43 1 64
+Vector ADD 64 42 43 44 1 1
+Vector RELU 64 44 0 45 1 0
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer2_weight.bin index 0 64 0 32 45 46 1  # L2
+TMU view in 33 1 out 47 size 1 32  # bias broadcast
+Vector ADD 32 47 46 48 1 1
+Vector RELU 32 48 0 49 1 0
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer3_weight.bin index 0 32 0 16 49 50 1  # L3
+TMU view in 34 1 out 51 size 1 16  # bias broadcast
+Vector ADD 16 51 50 52 1 1
 Vector RELU 16 52 0 53 1 0
 TMU concat in 53 1 11 0 out 54 size 1 2  # append ones column
 Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer4_weight.bin index 0 17 0 10 54 55 1 wsrc cache 39 1  # L4 folded

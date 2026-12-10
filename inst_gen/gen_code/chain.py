@@ -585,7 +585,11 @@ def build_core_sym(p, c, cfg, B, r0, r1, opts, grp):
     layer-0 activation are exchanged (all-gather), layer 1 is C (as two K-half matmuls, the own
     half first) and layer 2 is R.  symcs = [n, ...] adds C/R pairs (n, n+1) later in the chain.
     After the last R layer the helper sends its partial sums to the root only and stops; every
-    earlier R exchanges the partial sums both ways."""
+    earlier R exchanges the partial sums both ways.  rows = n (M even; n is the last R layer):
+    at layer n each core keeps the rows of its own half of the images instead (the partial sums
+    are split by rows, the other core's rows are sent and its partial sums for the own rows are
+    received), runs the rest of the chain on M/2 images and writes their output rows.  bb: bias
+    adds are ADDs of a broadcast bias (read before the activation exists)."""
     dims = layer_dims(cfg)
     L = len(dims) - 1
     M = r1 - r0
@@ -596,7 +600,9 @@ def build_core_sym(p, c, cfg, B, r0, r1, opts, grp):
     other = grp["members"][1 - q]
     root = q == 0
     ssplit = bool(opts.get("ssplit"))       # both cores run to the end; each does half the softmax
-    full = root or ssplit
+    rows = opts.get("rows")
+    full = root or ssplit or rows is not None
+    bias_bcast = bool(opts.get("bb"))
     pk = grp["pk"]
 
     def pkt(key):
@@ -616,9 +622,14 @@ def build_core_sym(p, c, cfg, B, r0, r1, opts, grp):
     for n in range(L):
         mode.setdefault(n, "F")
     last_r = max(n for n in range(L) if mode[n] == "R")
+    Mr = M                                  # images per core after the row split
+    if rows is not None:
+        assert rows == last_r and M % 2 == 0 and not ssplit and not opts.get("csm"), (rows, last_r)
+        Mr = M // 2
     fold = opts.get("fold")
     folded = set(range(fold[0], fold[1] + 1)) if fold else set()
     assert all(mode[n] == "F" for n in folded)
+    assert rows is None or all(n > rows for n in folded)
     if not full:
         folded = {n for n in folded if n < last_r}
     csm = int(opts.get("csm", 0))
@@ -643,7 +654,7 @@ def build_core_sym(p, c, cfg, B, r0, r1, opts, grp):
 
     # ---------------- reads needed early ----------------
     if folded:
-        ones_src = p.dram_read(c, b_path(cfg, 0), 0, 1, 0, M, comment="any M finite values")
+        ones_src = p.dram_read(c, b_path(cfg, 0), 0, 1, 0, Mr, comment="any M finite values")
     if csmA:
         src10 = p.dram_read(c, b_path(cfg, 0), 0, 1, 0, 10, comment="any 10 finite values")
     bias = {0: p.dram_read(c, b_path(cfg, 0), 0, 1, n0a, n0b)}
@@ -688,11 +699,11 @@ def build_core_sym(p, c, cfg, B, r0, r1, opts, grp):
 
     # ---------------- constants ----------------
     if folded:
-        z0 = p.vec(c, "SUB", M, ones_src, ones_src, 0, 1, comment="zeros[M]")
-        hf = p.vec(c, "SIG", M, z0, 0, 1, 0, comment="0.5")
-        onesM = p.vec(c, "ADD", M, hf, hf, 0, 1, comment="ones[M]")
-        ones1 = onesM if M == 1 else p.tmu(c, "split", [(onesM, 0)], M, size=[0, M])[0]
-        onesMc = p.tmu(c, "view", [(onesM, 0)], 1, size=[M, 1])[0]
+        z0 = p.vec(c, "SUB", Mr, ones_src, ones_src, 0, 1, comment="zeros[M]")
+        hf = p.vec(c, "SIG", Mr, z0, 0, 1, 0, comment="0.5")
+        onesM = p.vec(c, "ADD", Mr, hf, hf, 0, 1, comment="ones[M]")
+        ones1 = onesM if Mr == 1 else p.tmu(c, "split", [(onesM, 0)], Mr, size=[0, Mr])[0]
+        onesMc = p.tmu(c, "view", [(onesM, 0)], 1, size=[Mr, 1])[0]
     if csmA:
         zeros10 = p.vec(c, "SUB", 10, src10, src10, 0, 1, comment="zeros[10] = x - x")
         half10 = p.vec(c, "SIG", 10, zeros10, 0, 0, 0, comment="0.5")
@@ -712,9 +723,17 @@ def build_core_sym(p, c, cfg, B, r0, r1, opts, grp):
     for k in range(1, 1 + la):
         prefetch(k)
 
+    def add_b(x, b, N, rows_now, free_x=1):
+        """x + b on [rows_now, N] (BIAS_ADD, or with bb an ADD of a broadcast bias)"""
+        if not bias_bcast:
+            return p.vec(c, "BIAS_ADD", N, x, b, free_x, 1)
+        bv = p.tmu(c, "view", [(b, 1)], 1, size=[rows_now, N], comment="bias broadcast")[0]
+        return p.vec(c, "ADD", N, bv, x, 1, free_x)
+
     # ---------------- layers 1 .. L-1 ----------------
     nz = None
     zhalf = False
+    Mc = M                                  # images this core holds now
     n = 1
     while n < L:
         if not full and n > last_r:
@@ -731,16 +750,28 @@ def build_core_sym(p, c, cfg, B, r0, r1, opts, grp):
                 y = p.array(c, w_path(cfg, n), ka, kb, a, b, x, 0, stride=N, comment=f"L{n} K {ka}:{kb} N {a}:{b}")
                 oa, ob = (kb, K) if q == 0 else (0, ka)
                 r = p.recv(c, pkt(("g", n, 1 - q)), [M, ob - oa])
-                y = p.vec(c, "BIAS_ADD", b - a, y, bias[n], 1, 1)
+                y = add_b(y, bias[n], b - a, M)
                 y2 = p.array(c, w_path(cfg, n), oa, ob, a, b, r, 1, stride=N, comment=f"L{n} K {oa}:{ob} N {a}:{b}")
                 y = p.vec(c, "ADD", b - a, y, y2, 1, 1)
             else:
                 y = p.array(c, w_path(cfg, n), 0, K, a, b, x, 1, stride=N, comment=f"L{n} N {a}:{b}")
-                y = p.vec(c, "BIAS_ADD", b - a, y, bias[n], 1, 1)
+                y = add_b(y, bias[n], b - a, M)
             x = p.vec(c, "RELU", M * (b - a), y, 0, 1, 0)
         elif m == "R":
             ka, kb = half(K)
             part = p.array(c, w_path(cfg, n), ka, kb, 0, N, x, 1, stride=N, comment=f"L{n} K {ka}:{kb} (partial)")
+            if n == rows:
+                # row split: keep the partial sums of the own images, send the other core's
+                hv = p.tmu(c, "split", [(part, 1)], 2, size=[0, 2], comment="partial sums by row half")
+                p.send(c, hv[1 - q], [other], free=1, pkt=pkt(("rows", n, q)))
+                Mc = Mr
+                xb = add_b(hv[q], bias[n], N, Mc)
+                r = p.recv(c, pkt(("rows", n, 1 - q)), [Mc, N])
+                x = p.vec(c, "ADD", N, xb, r, 1, 1)
+                if n < L - 1:
+                    x = p.vec(c, "RELU", Mc * N, x, 0, 1, 0)
+                n += 1
+                continue
             final = n == last_r and not ssplit
             if final and not root:
                 p.send(c, part, [grp["root"]], free=1, pkt=pkt(("r", n, q)))
@@ -750,7 +781,10 @@ def build_core_sym(p, c, cfg, B, r0, r1, opts, grp):
             if csmA and n == L - 1:
                 nb = p.vec(c, "SUB", N, zeros10c, bias[n], 0, 0, comment="-b")
                 nfa = p.vec(c, "SUB", N, nb, part, 1, 0, comment="-(part + b)")
-            xb = p.vec(c, "BIAS_ADD", N, part, bias[n], int(final), 1)
+            if csmA and n == L - 1:     # bias[n] is also read by the "-b" SUB: no TMU view may free it
+                xb = p.vec(c, "BIAS_ADD", N, part, bias[n], int(final), 1)
+            else:
+                xb = add_b(part, bias[n], N, M, free_x=int(final))
             r = p.recv(c, pkt(("r", n, 1 - q)), [M, N])
             if csmA and n == L - 1 and ssplit:
                 # z is needed only for this core's 5 columns: split before the add
@@ -772,7 +806,7 @@ def build_core_sym(p, c, cfg, B, r0, r1, opts, grp):
             Np = N if n == fold[1] else N + 1
             x = p.array(c, w_path(cfg, n), 0, K + 1, 0, Np, x, 1, wsrc=(aug[n], 1), comment=f"L{n} folded")
             if n < L - 1:
-                x = p.vec(c, "RELU", M * Np, x, 0, 1, 0)
+                x = p.vec(c, "RELU", Mc * Np, x, 0, 1, 0)
             elif nfold:
                 nz = p.tmu(c, "view", [(x, 0)], 1, size=[10, 1], comment="-z as a column")[0]
                 x = p.vec(c, "SUB", 10, zeros10, x, 0, 0, comment="z")
@@ -791,9 +825,9 @@ def build_core_sym(p, c, cfg, B, r0, r1, opts, grp):
             x = p.vec(c, "BIAS_ADD", N, u, bias[n], 1, 1)
         else:
             x = p.array(c, w_path(cfg, n), 0, K, 0, N, x, 1, comment=f"L{n}")
-            x = p.vec(c, "BIAS_ADD", N, x, bias[n], 1, 1)
+            x = add_b(x, bias[n], N, Mc)
             if n < L - 1:
-                x = p.vec(c, "RELU", M * N, x, 0, 1, 0)
+                x = p.vec(c, "RELU", Mc * N, x, 0, 1, 0)
         n += 1
 
     # ---------------- softmax (root) and output ----------------
@@ -817,6 +851,9 @@ def build_core_sym(p, c, cfg, B, r0, r1, opts, grp):
             return
     else:
         y = p.vec(c, "SOFTMAX", 10, x, 0, 1, 0)
+    if rows is not None:
+        p.dram_write(c, outp, r0 + q * Mr, r0 + (q + 1) * Mr, 0, 10, y, 1)
+        return
     p.dram_write(c, outp, r0, r1, 0, 10, y, 1)
 
 
@@ -832,7 +869,7 @@ def build(cfg, B, M, W, H, mac, hbm, noc, opts=None, Q=1):
             continue
         root = g * Q
         if opts.get("sym"):
-            assert not set(opts) & {"cs", "cols", "csall", "pad1", "os", "onesw", "bb", "l0split", "csplit",
+            assert not set(opts) & {"cs", "cols", "csall", "pad1", "os", "onesw", "l0split", "csplit",
                                     "colsplit", "tailsplit"}, "option not supported by build_core_sym"
             grp = dict(Q=Q, root=root, members=list(range(root, root + Q)), pk={})
             for q in range(Q):

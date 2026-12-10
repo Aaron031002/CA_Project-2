@@ -13,7 +13,7 @@ bash inst_gen/gen_code/make_zip.sh <group_id>              # Group_<id>_FP2_code
 | `prog.py` | Low-level builder: per-core instruction lists, data-id allocation, DRAM owners, writes `core_<i>_insts.txt`, `dram_map.yaml`, `acc_config.yaml` |
 | `chain.py` | The program of one core (or one 2-core group) running the whole MLP on M images |
 | `gen_all.py` | Builds every case from `choices.json` |
-| `choices.json` | Per case: images per group `M`, group size `Q`, `mac_array`, `hbm_bytes_per_cycle`, chain options; picked by simulation search (cycles and metric recorded) |
+| `choices.json` | Per case: images per group `M`, group size `Q`, `mac_array`, `hbm_bytes_per_cycle`, `noc_bytes_per_cycle` (8 if absent), chain options; picked by simulation search (cycles and metric recorded) |
 
 ## Mapping
 
@@ -21,7 +21,8 @@ bash inst_gen/gen_code/make_zip.sh <group_id>              # Group_<id>_FP2_code
   g·M … g·M+M−1 and writes its own rows of the output. Groups never talk to each other.
   M = 1 for B ≤ 2 and M = 4 for B ≥ 4: four images per core with `mac_array` 32 balance the
   layer-0 matmul (compute 4·⌈K/32⌉·⌈N/32⌉·4) against its weight fetch (4·K·N/256 cycles) while
-  sharing the fixed per-layer costs, which gives the lowest area × latency² per image.
+  sharing the fixed per-layer costs, which gives the lowest area × latency² per image. A group is
+  one core, except the 2-core groups below.
 * **2-core groups** (`sym`, small/large/extra_large at B1/B2). Both cores run the chain and each
   layer has a mode: C (each core computes half the columns), R (half the K rows, partial sums
   exchanged over the NoC and added) or F (both compute it). Layer 0 is C; with `gx` the halves of
@@ -29,6 +30,13 @@ bash inst_gen/gen_code/make_zip.sh <group_id>              # Group_<id>_FP2_code
   is R; `symcs` adds a C/R pair near the end; with `ssplit` each core computes and writes 5 of
   the 10 probabilities (a strided DMA write of its own columns). Each core sends two or three
   messages per image. medium and tiny gain less than the √2 needed for twice the area.
+* **2-core groups with 4 images** (`sym` + `rows`, large_mlp at B ≥ 4, `noc_bytes_per_cycle` 16).
+  Layer 0 is C (each core fetches half of the 784 × 256 weights and uses them for all 4 images),
+  the halves are exchanged (`gx`), layer 1 is C and layer 2 is R; with `rows = 2` the layer-2
+  partial sums are split by images instead of being exchanged whole: each core sends the other
+  core the rows of its 2 images, adds the rows it receives to its own, and runs layers 3–8 and
+  SOFTMAX on its own 2 images, writing their output rows. Per image this is 2.4 % better than one
+  core with 4 images; noc 16 pays here because the messages are 4 × 128 and 2 × 64 values.
 * **Layer 0 K-chunking** (`l0_fracs`, `align`). The input is read in two column chunks; the matmul
   on the first chunk starts while the second is still loading, and partial sums are added.
 * **Column blocks** (B ≥ 4). `l0split` issues the matmul on the last input chunk as two column
@@ -68,9 +76,9 @@ build compiles them out), so no program relies on a disabled check.
 | Config | B1 | B2 | B4–B32 |
 |---|---|---|---|
 | tiny_mlp | 1,584 | 1,584 | 2,163 |
-| small_mlp | 1,722 (2 cores) | 1,722 (4 cores) | 3,271 |
+| small_mlp | 1,718 (2 cores) | 1,718 (4 cores) | 3,271 |
 | medium_mlp | 2,932 | 2,932 | 3,907 |
-| large_mlp | 3,394 (2 cores) | 3,394 (4 cores) | 6,497 |
-| extra_large_mlp | 4,350 (2 cores) | 4,350 (4 cores) | 8,208 |
+| large_mlp | 3,371 (2 cores) | 3,371 (4 cores) | 4,492 (B/2 cores) |
+| extra_large_mlp | 4,313 (2 cores) | 4,313 (4 cores) | 8,208 |
 
-Latency in cycles; B ≥ 4 uses B/4 cores.
+Latency in cycles; B ≥ 4 uses B/4 cores except large_mlp (B/2).

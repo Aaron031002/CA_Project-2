@@ -1,5 +1,5 @@
 width: 4
-height: 2
+height: 4
 mac_array: 32
 hbm_bytes_per_cycle: 256
-noc_bytes_per_cycle: 8
+noc_bytes_per_cycle: 16

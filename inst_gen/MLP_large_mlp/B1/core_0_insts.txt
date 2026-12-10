@@ -1,7 +1,7 @@
-DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B1.bin index 0 1 0 80 stride 784 1  # x[0:1, 0:80]
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer0_weight.bin index 0 80 0 128 stride 256 1 2 1  # L0 K 0:80 N 0:128
-DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B1.bin index 0 1 80 784 3  # x[0:1, 80:784]
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer0_weight.bin index 80 784 0 128 stride 256 3 4 1  # L0 K 80:784 N 0:128
+DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B1.bin index 0 1 0 112 stride 784 1  # x[0:1, 0:112]
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer0_weight.bin index 0 112 0 128 stride 256 1 2 1  # L0 K 0:112 N 0:128
+DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B1.bin index 0 1 112 784 3  # x[0:1, 112:784]
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer0_weight.bin index 112 784 0 128 stride 256 3 4 1  # L0 K 112:784 N 0:128
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer0_bias.bin index 0 1 0 10 5  # any 10 finite values
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer0_bias.bin index 0 1 0 128 6
 Vector SUB 10 5 5 7 0 1  # zeros[10] = x - x
@@ -29,53 +29,60 @@ DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer2_
 DMA NoC send 1 26 1
 Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer1_weight.bin index 0 128 0 64 stride 128 26 29 0  # L1 K 0:128 N 0:64
 DMA NoC recv 2 30 1 128
-Vector BIAS_ADD 64 29 27 31 1 1
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer1_weight.bin index 128 256 0 64 stride 128 30 32 1  # L1 K 128:256 N 0:64
-Vector ADD 64 31 32 33 1 1
-Vector RELU 64 33 0 34 1 0
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer3_bias.bin index 0 1 0 32 35
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer2_weight.bin index 0 64 0 64 34 36 1  # L2 K 0:64 (partial)
-DMA NoC send 3 36 1
-Vector BIAS_ADD 64 36 28 37 0 1
-DMA NoC recv 4 38 1 64
-Vector ADD 64 37 38 39 1 1
-Vector RELU 64 39 0 40 1 0
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer4_bias.bin index 0 1 0 16 41
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer3_weight.bin index 0 64 0 32 40 42 1  # L3
-Vector BIAS_ADD 32 42 35 43 1 1
-Vector RELU 32 43 0 44 1 0
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer5_bias.bin index 0 1 0 32 45
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer4_weight.bin index 0 32 0 16 44 46 1  # L4
-Vector BIAS_ADD 16 46 41 47 1 1
-Vector RELU 16 47 0 48 1 0
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer6_bias.bin index 0 1 0 64 49
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer5_weight.bin index 0 16 0 32 48 50 1  # L5
-Vector BIAS_ADD 32 50 45 51 1 1
-Vector RELU 32 51 0 52 1 0
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer7_bias.bin index 0 1 0 64 53
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer6_weight.bin index 0 32 0 64 52 54 1  # L6
-Vector BIAS_ADD 64 54 49 55 1 1
-Vector RELU 64 55 0 56 1 0
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer8_bias.bin index 0 1 0 10 57
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer7_weight.bin index 0 64 0 64 stride 128 56 58 1  # L7 N 0:64
-Vector BIAS_ADD 64 58 53 59 1 1
-Vector RELU 64 59 0 60 1 0
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer8_weight.bin index 0 64 0 10 60 61 1  # L8 K 0:64 (partial)
-DMA NoC send 5 61 1
-Vector SUB 10 23 57 62 0 0  # -b
-Vector SUB 10 62 61 63 1 0  # -(part + b)
-Vector BIAS_ADD 10 61 57 64 0 1
-DMA NoC recv 6 65 1 10
-TMU split in 64 1 out 66 67 size 1 2
-TMU split in 65 0 out 68 69 size 1 2
-Vector SUB 10 63 65 70 1 0  # -z
-Vector ADD 5 66 68 71 1 1  # z half
-TMU concat in 70 1 21 0 out 72 size 0 2  # [-z, 1e32]
-TMU view in 72 1 out 73 size 11 5  # Xn[k,n] = -z_k
-Vector BIAS_ADD 5 73 71 74 1 1  # E[k,n] = z_n - z_k
-Vector SIG 55 74 0 75 1 0
-Vector ADD 55 22 75 76 1 1  # sig + 1e-36 > 0
-Vector RECIP 55 76 0 77 1 0  # 1 + exp(z_k - z_n)
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer0_weight.bin index 0 11 0 5 13 78 1 wsrc cache 77 1  # 1 / p_n
-Vector RECIP 5 78 0 79 1 0  # softmax
-DMA DRAM write new_code/DRAM_sim/DRAM_data/out_tensor/mlp/large_mlp_out_B1.bin index 0 1 0 5 stride 10 79 1
+TMU view in 27 1 out 31 size 1 64  # bias broadcast
+Vector ADD 64 31 29 32 1 1
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer1_weight.bin index 128 256 0 64 stride 128 30 33 1  # L1 K 128:256 N 0:64
+Vector ADD 64 32 33 34 1 1
+Vector RELU 64 34 0 35 1 0
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer3_bias.bin index 0 1 0 32 36
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer2_weight.bin index 0 64 0 64 35 37 1  # L2 K 0:64 (partial)
+DMA NoC send 3 37 1
+TMU view in 28 1 out 38 size 1 64  # bias broadcast
+Vector ADD 64 38 37 39 1 0
+DMA NoC recv 4 40 1 64
+Vector ADD 64 39 40 41 1 1
+Vector RELU 64 41 0 42 1 0
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer4_bias.bin index 0 1 0 16 43
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer3_weight.bin index 0 64 0 32 42 44 1  # L3
+TMU view in 36 1 out 45 size 1 32  # bias broadcast
+Vector ADD 32 45 44 46 1 1
+Vector RELU 32 46 0 47 1 0
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer5_bias.bin index 0 1 0 32 48
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer4_weight.bin index 0 32 0 16 47 49 1  # L4
+TMU view in 43 1 out 50 size 1 16  # bias broadcast
+Vector ADD 16 50 49 51 1 1
+Vector RELU 16 51 0 52 1 0
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer6_bias.bin index 0 1 0 64 53
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer5_weight.bin index 0 16 0 32 52 54 1  # L5
+TMU view in 48 1 out 55 size 1 32  # bias broadcast
+Vector ADD 32 55 54 56 1 1
+Vector RELU 32 56 0 57 1 0
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer7_bias.bin index 0 1 0 64 58
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer6_weight.bin index 0 32 0 64 57 59 1  # L6
+TMU view in 53 1 out 60 size 1 64  # bias broadcast
+Vector ADD 64 60 59 61 1 1
+Vector RELU 64 61 0 62 1 0
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer8_bias.bin index 0 1 0 10 63
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer7_weight.bin index 0 64 0 64 stride 128 62 64 1  # L7 N 0:64
+TMU view in 58 1 out 65 size 1 64  # bias broadcast
+Vector ADD 64 65 64 66 1 1
+Vector RELU 64 66 0 67 1 0
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer8_weight.bin index 0 64 0 10 67 68 1  # L8 K 0:64 (partial)
+DMA NoC send 5 68 1
+Vector SUB 10 23 63 69 0 0  # -b
+Vector SUB 10 69 68 70 1 0  # -(part + b)
+Vector BIAS_ADD 10 68 63 71 0 1
+DMA NoC recv 6 72 1 10
+TMU split in 71 1 out 73 74 size 1 2
+TMU split in 72 0 out 75 76 size 1 2
+Vector SUB 10 70 72 77 1 0  # -z
+Vector ADD 5 73 75 78 1 1  # z half
+TMU concat in 77 1 21 0 out 79 size 0 2  # [-z, 1e32]
+TMU view in 79 1 out 80 size 11 5  # Xn[k,n] = -z_k
+Vector BIAS_ADD 5 80 78 81 1 1  # E[k,n] = z_n - z_k
+Vector SIG 55 81 0 82 1 0
+Vector ADD 55 22 82 83 1 1  # sig + 1e-36 > 0
+Vector RECIP 55 83 0 84 1 0  # 1 + exp(z_k - z_n)
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/large_mlp/layer0_weight.bin index 0 11 0 5 13 85 1 wsrc cache 84 1  # 1 / p_n
+Vector RECIP 5 85 0 86 1 0  # softmax
+DMA DRAM write new_code/DRAM_sim/DRAM_data/out_tensor/mlp/large_mlp_out_B1.bin index 0 1 0 5 stride 10 86 1
