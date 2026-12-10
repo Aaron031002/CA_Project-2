@@ -1,0 +1,5 @@
+width: 2
+height: 2
+mac_array: 32
+hbm_bytes_per_cycle: 256
+noc_bytes_per_cycle: 8

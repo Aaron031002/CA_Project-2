@@ -1,0 +1,76 @@
+version: 1
+num_cores: 4
+entries:
+  - path: "new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B16.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer0_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer0_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer10_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer10_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer11_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer11_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer12_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer12_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer13_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer13_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer14_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer14_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer15_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer15_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer16_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer16_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer1_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer1_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer2_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer2_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer3_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer3_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer4_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer4_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer5_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer5_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer6_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer6_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer7_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer7_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer8_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer8_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer9_bias.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/extra_large_mlp/layer9_weight.bin"
+    owners: [0, 1, 2, 3]
+  - path: "new_code/DRAM_sim/DRAM_data/out_tensor/mlp/extra_large_mlp_out_B16.bin"
+    owners: [0, 1, 2, 3]
+    kind: output
