@@ -1,10 +1,10 @@
 DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B1.bin index 0 1 0 80 stride 784 1  # x[0:1, 0:80]
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_weight.bin index 0 80 0 128 1 2 1  # L0 K 0:80 N 0:128
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_weight.bin index 0 80 0 64 stride 128 1 2 1  # L0 K 0:80 N 0:64
 DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B1.bin index 0 1 80 784 3  # x[0:1, 80:784]
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_weight.bin index 80 784 0 128 3 4 1  # L0 K 80:784 N 0:128
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_weight.bin index 80 784 0 64 stride 128 3 4 1  # L0 K 80:784 N 0:64
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_bias.bin index 0 1 0 1 5  # any M finite values
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_bias.bin index 0 1 0 10 6  # any 10 finite values
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_bias.bin index 0 1 0 128 7
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_bias.bin index 0 1 0 64 7
 Vector SUB 1 5 5 8 0 1  # zeros[M]
 Vector SIG 1 8 0 9 1 0  # 0.5
 Vector ADD 1 9 9 10 0 1  # ones[M]
@@ -12,35 +12,59 @@ TMU view in 10 0 out 11 size 1 1
 Vector SUB 10 6 6 12 0 1  # zeros[10] = x - x
 Vector SIG 10 12 0 13 0 0  # 0.5
 Vector ADD 10 13 13 14 0 1  # ones[10]
-Vector ADD_REDUCE 0 14 0 15 1 0 1  # 10.0
-TMU view in 15 1 out 16 size 10  # tens[10]
-Vector BIAS_ADD 128 2 7 17 1 1
-Vector ADD 128 17 4 18 1 1
-Vector RELU 128 18 0 19 1 0
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer1_bias.bin index 0 1 0 64 20
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer2_bias.bin index 0 1 0 32 21
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer1_weight.bin index 0 128 0 64 19 22 1  # L1
-Vector BIAS_ADD 64 22 20 23 1 1
-Vector RELU 64 23 0 24 1 0
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer3_bias.bin index 0 1 0 16 25
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer2_weight.bin index 0 64 0 32 24 26 1  # L2
-Vector BIAS_ADD 32 26 21 27 1 1
-Vector RELU 32 27 0 28 1 0
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer4_bias.bin index 0 1 0 10 29
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer4_weight.bin index 0 16 0 10 30  # L4 weight for folding
-TMU concat in 30 1 29 1 out 31 size 0 2  # A4 = [W4;b4]
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer3_weight.bin index 0 32 0 16 28 32 1  # L3
-Vector BIAS_ADD 16 32 25 33 1 1
-Vector RELU 16 33 0 34 1 0
-TMU concat in 34 1 11 0 out 35 size 1 2  # append ones column
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer4_weight.bin index 0 17 0 10 35 36 1 wsrc cache 31 1  # L4 folded
-TMU view in 36 0 out 37 size 10 1
-TMU view in 37 1 out 38 size 10 10  # X[i,j] = z_i
-Vector SUB 10 12 36 39 1 0  # -z
-Vector BIAS_ADD 10 38 39 40 1 1  # d[i,j] = z_i - z_j
-Vector SIG 100 40 0 41 1 0
-Vector RECIP 100 41 0 42 1 0  # 1 + exp(z_j - z_i)
-Vector ADD_REDUCE 1 42 0 43 1 0  # 10 + sum_j exp(z_j - z_i)
-Vector SUB 10 43 16 44 1 1  # 1 / p_i
-Vector RECIP 10 44 0 45 1 0  # softmax
-DMA DRAM write new_code/DRAM_sim/DRAM_data/out_tensor/mlp/small_mlp_out_B1.bin index 0 1 0 10 45 1
+Vector ADD_REDUCE 0 14 0 15 0 0 1  # 10.0
+Vector SUB 1 15 15 16 0 0  # 0
+Vector SUB 1 16 15 17 1 0  # -10
+TMU concat in 14 0 17 1 out 18 size 0 2  # [1]*10 + [-10]
+Vector MUL 1 15 15 19 0 0
+Vector MUL 1 19 19 20 0 0
+Vector MUL 1 20 20 21 0 0
+Vector MUL 1 21 21 22 0 0
+Vector MUL 1 22 22 23 0 0
+Vector MUL 1 23 20 24 0 0  # 1e36
+Vector RECIP 1 24 0 25 1 0  # 1e-36
+TMU view in 23 0 out 26 size 1 1  # 1e32
+TMU view in 25 1 out 27 size 11 5  # eps matrix
+TMU view in 12 0 out 28 size 10 1  # zeros[10, 1]
+Vector BIAS_ADD 64 2 7 29 1 1
+Vector ADD 64 29 4 30 1 1
+Vector RELU 64 30 0 31 1 0
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer1_bias.bin index 0 1 0 32 32
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer2_bias.bin index 0 1 0 32 33
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer3_bias.bin index 0 1 0 16 34
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer4_bias.bin index 0 1 0 10 35
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer4_weight.bin index 0 16 0 10 36  # L4 weight for folding
+TMU concat in 36 1 35 1 out 37 size 0 2  # A4 = [W4;b4]
+Vector SUB 170 37 37 38 0 0  # zeros (W finite)
+Vector SUB 170 38 37 39 1 1  # -A4
+DMA NoC send 1 31 1
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer1_weight.bin index 0 64 0 32 stride 64 31 40 0  # L1 K 0:64 N 0:32
+DMA NoC recv 2 41 1 64
+Vector BIAS_ADD 32 40 32 42 1 1
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer1_weight.bin index 64 128 0 32 stride 64 41 43 1  # L1 K 64:128 N 0:32
+Vector ADD 32 42 43 44 1 1
+Vector RELU 32 44 0 45 1 0
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer2_weight.bin index 0 32 0 32 45 46 1  # L2 K 0:32 (partial)
+DMA NoC send 3 46 1
+Vector BIAS_ADD 32 46 33 47 0 1
+DMA NoC recv 4 48 1 32
+Vector ADD 32 47 48 49 1 1
+Vector RELU 32 49 0 50 1 0
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer3_weight.bin index 0 32 0 16 50 51 1  # L3
+Vector BIAS_ADD 16 51 34 52 1 1
+Vector RELU 16 52 0 53 1 0
+TMU concat in 53 1 11 0 out 54 size 1 2  # append ones column
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer4_weight.bin index 0 17 0 10 54 55 1 wsrc cache 39 1  # L4 folded
+TMU view in 55 0 out 56 size 10 1  # -z as a column
+Vector SUB 10 12 55 57 0 0  # z
+TMU concat in 56 1 26 0 out 58 size 0 2  # [-z, 1e32]
+TMU view in 58 1 out 59 size 11 5  # Xn[k,n] = -z_k
+TMU view in 57 1 out 60 size 1 10
+TMU split in 60 1 out 61 62 size 1 2  # z halves
+Vector BIAS_ADD 5 59 61 63 1 1  # E[k,n] = z_n - z_k
+Vector SIG 55 63 0 64 1 0
+Vector ADD 55 27 64 65 1 1  # sig + 1e-36 > 0
+Vector RECIP 55 65 0 66 1 0  # 1 + exp(z_k - z_n)
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/small_mlp/layer0_weight.bin index 0 11 0 5 18 67 1 wsrc cache 66 1  # 1 / p_n
+Vector RECIP 5 67 0 68 1 0  # softmax
+DMA DRAM write new_code/DRAM_sim/DRAM_data/out_tensor/mlp/small_mlp_out_B1.bin index 0 1 0 5 stride 10 68 1

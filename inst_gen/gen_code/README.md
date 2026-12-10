@@ -22,46 +22,55 @@ bash inst_gen/gen_code/make_zip.sh <group_id>              # Group_<id>_FP2_code
   M = 1 for B ≤ 2 and M = 4 for B ≥ 4: four images per core with `mac_array` 32 balance the
   layer-0 matmul (compute 4·⌈K/32⌉·⌈N/32⌉·4) against its weight fetch (4·K·N/256 cycles) while
   sharing the fixed per-layer costs, which gives the lowest area × latency² per image.
-* **Group = 1 core**, except large_mlp and extra_large_mlp at B1/B2: a pair of neighbouring cores
-  splits layer 0 by output columns and layer 1 by its input rows (each core fetches half of the
-  two big weight matrices), and the helper sends its layer-1 partial sum to the root over the NoC.
-  For extra_large the helper, idle after that, also computes the second column half of layer 15
-  and the matching K half of layer 16 (`tailsplit`): the root sends it the 128 activations
-  entering layer 15 and gets a 10-value partial sum back.
-* **Layer 0 K-chunking** (`l0_fracs`). The input is read in two column chunks; the matmul on the
-  first chunk starts while the second is still loading, and partial sums are added with Vector ADD.
-* **Layer 0 column blocks** (`l0split`, B ≥ 4). The matmul on the last input chunk is issued as two
-  column blocks and layer 1 as the two matching row blocks, so the partial-sum ADD + ReLU of the
-  first block (≈ 220 cycles on 4 × 128 values) overlaps the matmul of the second.
+* **2-core groups** (`sym`, small/large/extra_large at B1/B2). Both cores run the chain and each
+  layer has a mode: C (each core computes half the columns), R (half the K rows, partial sums
+  exchanged over the NoC and added) or F (both compute it). Layer 0 is C; with `gx` the halves of
+  its activation are exchanged while each core starts layer 1 (also C) on its own half; layer 2
+  is R; `symcs` adds a C/R pair near the end; with `ssplit` each core computes and writes 5 of
+  the 10 probabilities (a strided DMA write of its own columns). Each core sends two or three
+  messages per image. medium and tiny gain less than the √2 needed for twice the area.
+* **Layer 0 K-chunking** (`l0_fracs`, `align`). The input is read in two column chunks; the matmul
+  on the first chunk starts while the second is still loading, and partial sums are added.
+* **Column blocks** (B ≥ 4). `l0split` issues the matmul on the last input chunk as two column
+  blocks and layer 1 as the matching row blocks; the K-part engine (`cs`, `cols`, `csall`) carries
+  such blocks further (layer 1's second half as two blocks, extra_large's layers 14/15 as
+  64 + 64 and 160 + 96 columns), so each block's add + ReLU overlaps the next block's matmul.
+  `csplit`/`colsplit` split one layer into column halves the same way.
 * **Bias folding** (`fold`). For a run of small layers the cached weight is `[W; b]` (built with
   TMU concat while earlier layers run) and the activation carries a ones column, so BIAS_ADD
-  disappears from the critical path. The ones come from exact arithmetic: x − x = 0,
-  sig(0) = 0.5, 0.5 + 0.5 = 1.
-* **Column split** (`colsplit` / `csplit`). A layer is computed in two column halves and the next
-  layer in the two matching K halves, so the bias/ReLU of one half overlaps the other matmul.
-* **Pairwise softmax** (`csm = 2`, every config at B ≤ 2). The 10 logits are broadcast into a
-  10 × 10 matrix with TMU views and BIAS_ADD of −z gives d_ij = z_i − z_j; then
-  p_i = 1 / (Σ_j 1/sig(d_ij) − 10) with SIG, RECIP, ADD_REDUCE, SUB and RECIP. It needs no maximum
-  and stays accurate for any logit size: 1/sig(−big) = inf gives p = 0 (±inf intermediates are
-  allowed; no NaN is possible because every summand is ≥ 1), and Σ − 10 ≥ 1 so there is no
-  cancellation. It is cheaper than SOFTMAX's fixed 313 cycles for one image; with four images it
-  would work on 400 values and cost more, so B ≥ 4 uses SOFTMAX.
+  disappears. The layer before the run multiplies by `[W | 0]` and adds `[b, 1]` (`onesw` /
+  `pad1`), so its output already carries the ones column. The ones come from exact arithmetic:
+  x − x = 0, sig(0) = 0.5, 0.5 + 0.5 = 1. Folded layers with K + 1 ≤ 3 use the OS dataflow (`os`).
+* **Early bias broadcast** (`bb`). Remaining bias adds are `ADD(broadcast bias, x)` with the bias
+  broadcast (TMU view) prepared early: the Vector unit reads its first operand before the second
+  exists, so only the activation's read stays on the critical path.
+* **Pairwise softmax** (`csm = 4`, every case with one image per group). The logits z and −z are
+  broadcast into an 11 × 10 matrix (an extra row with −z_k = 1e32), BIAS_ADD gives
+  E[k,n] = z_n − z_k, SIG then RECIP(SIG + 1e-36) give 1 + exp(z_k − z_n) (exactly 1 in the extra
+  row), one Array op multiplies [1, …, 1, −10] by that matrix to get 1/p_n, and RECIP gives p_n.
+  No maximum is needed and every logit size works. SIG underflows to 0 below about −88, so the
+  1e-36 keeps RECIP's input ≥ 1e-36: every value stays finite (no 0 into RECIP, no inf, no NaN),
+  and the error it adds is at most 1e-6 (relative) for any p_n > 1e-30. It costs one Vector ADD
+  (about 30 cycles) and is still about 100 cycles faster than SOFTMAX. With `nfold` the folded
+  last-layer weights are negated in the prologue so the last matmul yields −z directly. With
+  four images it would work on 440 values, so B ≥ 4 uses SOFTMAX (flat 313 cycles).
 * **Instruction order** (`la`, `upfront`, `l0_late`). Each core dispatches in program order and
   stalls when a unit's 8-entry queue is full, and its DRAM serves one request at a time. Input
   chunks and layer-0 matmuls come first; later biases and folded weights are read a few layers
-  ahead inside the chain, so that reads stuck behind the long layer-0 weight fetch never block
-  dispatch.
+  ahead inside the chain.
 
-All 30 cases pass `score_mlp.py` with the same latency on all three inputs; they were also
-checked on 150 extra in-range inputs (binary, sparse, half ones/zeros, and gradient-ascent
-inputs that drive the logits apart), all passing with unchanged latency.
+All 30 cases pass `score_mlp.py` with the same latency on all three inputs. They were also run
+on 7 more inputs each (the provided images, uniform random, binary, sparse, half ones/zeros, and
+gradient-ascent inputs that drive the logits far apart): all pass with unchanged latency, both on
+the provided simulator build and on a copy built with its `assert`s enabled (the default Release
+build compiles them out), so no program relies on a disabled check.
 
 | Config | B1 | B2 | B4–B32 |
 |---|---|---|---|
-| tiny_mlp | 1,606 | 1,606 | 2,191 |
-| small_mlp | 2,582 | 2,582 | 3,298 |
-| medium_mlp | 2,977 | 2,977 | 3,943 |
-| large_mlp | 3,599 (2 cores) | 3,599 (4 cores) | 6,597 |
-| extra_large_mlp | 4,597 (2 cores) | 4,597 (4 cores) | 8,396 |
+| tiny_mlp | 1,584 | 1,584 | 2,163 |
+| small_mlp | 1,722 (2 cores) | 1,722 (4 cores) | 3,271 |
+| medium_mlp | 2,932 | 2,932 | 3,907 |
+| large_mlp | 3,394 (2 cores) | 3,394 (4 cores) | 6,497 |
+| extra_large_mlp | 4,350 (2 cores) | 4,350 (4 cores) | 8,208 |
 
 Latency in cycles; B ≥ 4 uses B/4 cores.

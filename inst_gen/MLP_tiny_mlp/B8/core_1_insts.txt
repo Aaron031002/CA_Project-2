@@ -1,7 +1,7 @@
-DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B8.bin index 4 8 0 192 stride 784 1  # x[4:8, 0:192]
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer0_weight.bin index 0 192 0 64 1 2 1  # L0 K 0:192 N 0:64
-DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B8.bin index 4 8 192 784 3  # x[4:8, 192:784]
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer0_weight.bin index 192 784 0 64 3 4 1  # L0 K 192:784 N 0:64
+DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B8.bin index 4 8 0 180 stride 784 1  # x[4:8, 0:180]
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer0_weight.bin index 0 180 0 64 1 2 1  # L0 K 0:180 N 0:64
+DMA DRAM read new_code/DRAM_sim/DRAM_data/in_tensor/mlp/in_B8.bin index 4 8 180 784 3  # x[4:8, 180:784]
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer0_weight.bin index 180 784 0 64 3 4 1  # L0 K 180:784 N 0:64
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer0_bias.bin index 0 1 0 4 5  # any M finite values
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer0_bias.bin index 0 1 0 64 6
 Vector SUB 4 5 5 7 0 1  # zeros[M]
@@ -14,22 +14,25 @@ Vector ADD 64 15 4 16 1 1
 Vector RELU 256 16 0 17 1 0
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer1_bias.bin index 0 1 0 32 18
 DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer2_bias.bin index 0 1 0 16 19
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer1_weight.bin index 0 64 0 32 17 20 1  # L1
-Vector BIAS_ADD 32 20 18 21 1 1
-Vector RELU 128 21 0 22 1 0
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer3_bias.bin index 0 1 0 8 23
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer3_weight.bin index 0 16 0 8 24 pad 9  # L3 weight for folding
-TMU concat in 23 1 10 0 out 25 size 0 2
-TMU concat in 24 1 25 1 out 26 size 0 2  # A3 = [W3;b3]
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer2_weight.bin index 0 32 0 16 22 27 1  # L2
-Vector BIAS_ADD 16 27 19 28 1 1
-Vector RELU 64 28 0 29 1 0
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer4_bias.bin index 0 1 0 10 30
-DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer4_weight.bin index 0 8 0 10 31  # L4 weight for folding
-TMU concat in 31 1 30 1 out 32 size 0 2  # A4 = [W4;b4]
-TMU concat in 29 1 14 0 out 33 size 1 2  # append ones column
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer3_weight.bin index 0 17 0 9 33 34 1 wsrc cache 26 1  # L3 folded
-Vector RELU 36 34 0 35 1 0
-Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer4_weight.bin index 0 9 0 10 35 36 1 wsrc cache 32 1  # L4 folded
-Vector SOFTMAX 10 36 0 37 1 0
-DMA DRAM write new_code/DRAM_sim/DRAM_data/out_tensor/mlp/tiny_mlp_out_B8.bin index 4 8 0 10 37 1
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer2_weight.bin index 0 32 0 16 20 pad 17  # L2 weight [W | 0]
+TMU concat in 19 1 10 0 out 21 size 0 2  # [b2 | 1]
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer1_weight.bin index 0 64 0 32 17 22 1  # L1
+TMU view in 18 1 out 23 size 4 32  # bias broadcast
+Vector ADD 32 23 22 24 1 1
+Vector RELU 128 24 0 25 1 0
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer3_bias.bin index 0 1 0 8 26
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer3_weight.bin index 0 16 0 8 27 pad 9  # L3 weight for folding
+TMU concat in 26 1 10 0 out 28 size 0 2
+TMU concat in 27 1 28 1 out 29 size 0 2  # A3 = [W3;b3]
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer2_weight.bin index 0 32 0 17 25 30 1 wsrc cache 20 1  # L2 [W|0]
+TMU view in 21 1 out 31 size 4 17  # bias broadcast
+Vector ADD 17 31 30 32 1 1
+Vector RELU 68 32 0 33 1 0
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer4_bias.bin index 0 1 0 10 34
+DMA DRAM read new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer4_weight.bin index 0 8 0 10 35  # L4 weight for folding
+TMU concat in 35 1 34 1 out 36 size 0 2  # A4 = [W4;b4]
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer3_weight.bin index 0 17 0 9 33 37 1 wsrc cache 29 1  # L3 folded
+Vector RELU 36 37 0 38 1 0
+Array NORMAL new_code/DRAM_sim/DRAM_data/model_weight/mlp_bin/tiny_mlp/layer4_weight.bin index 0 9 0 10 38 39 1 wsrc cache 36 1  # L4 folded
+Vector SOFTMAX 10 39 0 40 1 0
+DMA DRAM write new_code/DRAM_sim/DRAM_data/out_tensor/mlp/tiny_mlp_out_B8.bin index 4 8 0 10 40 1

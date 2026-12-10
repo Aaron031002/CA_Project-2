@@ -84,11 +84,12 @@ class Prog:
         self.owners[path].add(c)
         self.outputs.add(path)
 
-    def array(self, c, wpath, r0, r1, c0, c1, x, free_x, stride=None, wsrc=None, comment=None):
-        """out = x . W[r0:r1, c0:c1]. wsrc=(w_id, free_w) takes W from the cache."""
+    def array(self, c, wpath, r0, r1, c0, c1, x, free_x, stride=None, wsrc=None, df=None, comment=None):
+        """out = x . W[r0:r1, c0:c1]. wsrc=(w_id, free_w) takes W from the cache; df "OS" selects
+        the output-stationary dataflow (default WS)."""
         o = self.new_id(c)
         s = f" stride {stride}" if stride is not None and stride != c1 else ""
-        tail = f" wsrc cache {wsrc[0]} {wsrc[1]}" if wsrc else ""
+        tail = (f" df {df}" if df else "") + (f" wsrc cache {wsrc[0]} {wsrc[1]}" if wsrc else "")
         self.emit(c, f"Array NORMAL {wpath} index {r0} {r1} {c0} {c1}{s} {x} {o} {int(free_x)}{tail}", comment)
         if not wsrc:
             self.owners[wpath].add(c)
