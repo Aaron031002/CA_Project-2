@@ -1,0 +1,11 @@
+{
+  "tiny_mlp": {
+    "hidden_layers_dims": [
+      64,
+      32,
+      16,
+      8
+    ],
+    "description": "四個隱藏層，64, 32, 16, 8個神經元"
+  }
+}
